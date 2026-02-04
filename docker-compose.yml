@@ -1,0 +1,61 @@
+# Gouty Local Development Stack
+# Run: docker-compose up -d
+
+version: '3.8'
+
+services:
+  # Local Ollama for development/testing (optional - reduces API costs)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: gouty-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # For Mac, remove the deploy section above
+
+  # Redis for caching and rate limiting (optional)
+  redis:
+    image: redis:7-alpine
+    container_name: gouty-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  # Local S3-compatible storage for images (optional)
+  minio:
+    image: minio/minio:latest
+    container_name: gouty-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    environment:
+      MINIO_ROOT_USER: gouty
+      MINIO_ROOT_PASSWORD: goutypassword
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+  redis_data:
+  minio_data:
+
+# Usage:
+# 1. Start all services: docker-compose up -d
+# 2. Pull a model for Ollama: docker exec -it gouty-ollama ollama pull llama2
+# 3. Access MinIO console: http://localhost:9001
+# 4. Redis CLI: docker exec -it gouty-redis redis-cli
